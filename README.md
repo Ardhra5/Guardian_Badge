@@ -10,46 +10,36 @@ from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 import pathlib
 
-# ---------------- CONFIG ----------------
-# If modifying scopes, delete token.json.
-SCOPES = ['https://www.googleapis.com/auth/drive']  # full access (needed to set "anyone" permission)
-CREDENTIALS_FILE = 'credentials.json'   # downloaded from Google Cloud console
-TOKEN_FILE = 'token.json'               # will be created after first auth
-TEST_FOLDER = r"C:\Users\Ardhra Vinod\Desktop\test_folder"  # update this
-FOLDER_ID = "1SjfRNgjP7CST-XojPHzDv3bmaUW8zEjY"  # your Drive folder ID
+SCOPES = ['https://www.googleapis.com/auth/drive'] 
+CREDENTIALS_FILE = 'credentials.json'   
+TOKEN_FILE = 'token.json'               
+TEST_FOLDER = r"C:\Users\Ardhra Vinod\Desktop\test_folder"  
+FOLDER_ID = "1SjfRNgjP7CST-XojPHzDv3bmaUW8zEjY" 
 LOG_FILE = "upload_log.csv"
-# ----------------------------------------
 
 def create_service():
     creds = None
     if os.path.exists(TOKEN_FILE):
         creds = Credentials.from_authorized_user_file(TOKEN_FILE, SCOPES)
-    # If no valid credentials, go through the OAuth flow
     if not creds or not creds.valid:
         if creds and creds.expired and creds.refresh_token:
             creds.refresh(Request())
         else:
             flow = InstalledAppFlow.from_client_secrets_file(CREDENTIALS_FILE, SCOPES)
             creds = flow.run_local_server(port=0)
-        # Save the credentials for the next run
         with open(TOKEN_FILE, 'w') as token:
             token.write(creds.to_json())
     service = build('drive', 'v3', credentials=creds)
     return service
 
 def set_public_read_permission(service, file_id):
-    """Set permission to 'anyone with link can read'."""
     try:
-        permission = {
-            'type': 'anyone',
-            'role': 'reader'
-        }
+        permission = {'type': 'anyone', 'role': 'reader'}
         service.permissions().create(fileId=file_id, body=permission).execute()
     except Exception as e:
         print("Warning: Could not set permission:", e)
 
 def upload_file(service, local_path, remote_name, folder_id=None):
-    """Upload single file and return its file id."""
     file_metadata = {'name': remote_name}
     if folder_id:
         file_metadata['parents'] = [folder_id]
@@ -67,9 +57,8 @@ def ensure_log_exists():
             writer.writerow(['timestamp', 'filename', 'drive_link'])
 
 def main():
-    # sanity checks
     if not os.path.exists(CREDENTIALS_FILE):
-        print(f"[ERROR] credentials.json not found. Put your OAuth credentials JSON as '{CREDENTIALS_FILE}' in this folder.")
+        print(f"[ERROR] credentials.json not found in this folder.")
         return
     if not os.path.isdir(TEST_FOLDER):
         print(f"[ERROR] TEST_FOLDER path does not exist: {TEST_FOLDER}")
@@ -79,7 +68,6 @@ def main():
     service = create_service()
     print("[INFO] Google Drive service created.")
 
-    # iterate over images
     for fname in sorted(os.listdir(TEST_FOLDER)):
         if not fname.lower().endswith(('.jpg', '.jpeg', '.png')):
             continue
@@ -90,11 +78,9 @@ def main():
 
         try:
             file_id = upload_file(service, local_path, remote_name, folder_id=FOLDER_ID)
-            # set public permission
             set_public_read_permission(service, file_id)
             link = make_shareable_link(file_id)
 
-            # log
             with open(LOG_FILE, 'a', newline='') as f:
                 writer = csv.writer(f)
                 writer.writerow([timestamp, remote_name, link])
@@ -110,3 +96,7 @@ def main():
 
 if __name__ == '__main__':
     main()
+
+
+Google drive link which can only be accessed by the people to whom we have given permission:
+https://drive.google.com/drive/folders/1SjfRNgjP7CST-XojPHzDv3bmaUW8zEjY
